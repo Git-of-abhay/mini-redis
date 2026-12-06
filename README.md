@@ -48,3 +48,6 @@ Re-run it yourself: `./verify.sh` (it builds nothing; it needs `redis-benchmark`
 
 ## Tests
 `pytest tests` runs 43 tests: the parser (partial reads, limits, garbage), the store (lazy and active expiry, LRU order, every eviction policy, "memory never exceeds the limit" under random writes, refused writes change nothing), and the server over a real socket (all command families, the real `redis-py` client, pipelining, `MULTI/EXEC`, protocol errors, `-OOM`, AOF restart with TTLs and collections, torn tail, mid-file corruption, rewrite, eviction logged and replayed).
+
+## About this history
+This project was built locally first and published in a few commits on 6 and 7 December 2026, so the public history is short and does not show how long each part took. The evidence is the 43 tests, `./verify.sh` and the benchmark above, not the commit count. Everything after that is committed separately, with real dates.
