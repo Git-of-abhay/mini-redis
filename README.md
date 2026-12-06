@@ -1,12 +1,12 @@
 # mini-redis (Python)
 
-An in-memory key-value store that speaks the Redis protocol (RESP), written in Python to learn how Redis-like systems manage memory, expire keys and survive crashes. Works with `redis-cli`.
+An in-memory key-value store that speaks the Redis protocol (RESP), written in Python to learn how Redis-like systems manage memory, expire keys and survive crashes.
 
 **Status: working, 42 tests passing. Not production software.** Built on 6 December 2026; the planned finish date was 13 December.
 
 ```
 python -m miniredis --port 6380 --maxmemory 100mb --policy allkeys-lru --aof data.aof --fsync always
-redis-cli -p 6380 set greeting hello
+# any RESP client can connect (tests use a small built-in one; real redis-cli is not yet verified)
 ```
 
 ## What it supports
@@ -35,7 +35,7 @@ Strings (`SET` with `EX/PX/EXAT/PXAT/NX/XX/KEEPTTL`, `GET`, `MSET`, `MGET`, `APP
 | GET | about 46,000 ops/s | about 173,000 ops/s |
 | INCR | about 52,000 ops/s | about 165,000 ops/s |
 
-Per-command latency one at a time: p50 about 0.015 ms, p99 about 0.08 ms (default `--fsync always` was off in this benchmark: no `--aof`). Real Redis is roughly an order of magnitude faster; this is Python on one thread. Run it yourself: `python -m miniredis --port 6391 &` then `python bench.py 6391 100000 50`.
+Per-command latency one at a time: p50 about 0.015 ms, p99 about 0.08 ms (benchmark ran without `--aof`, so no fsync cost is included). Real Redis is roughly an order of magnitude faster; this is Python on one thread. Run it yourself: `python -m miniredis --port 6391 &` then `python bench.py 6391 100000 50`.
 
 ## Tests
 `pytest tests` runs 42 tests: the parser (partial reads, limits, garbage), the store (lazy and active expiry, LRU order, every eviction policy, "memory never exceeds the limit" under random writes, refused writes change nothing), and the server over a real socket (all command families, pipelining, `MULTI/EXEC`, protocol errors, `-OOM`, AOF restart with TTLs and collections, torn tail, mid-file corruption, rewrite, eviction logged and replayed).
