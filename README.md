@@ -2,11 +2,11 @@
 
 An in-memory key-value store that speaks the Redis protocol (RESP), written in Python to learn how Redis-like systems manage memory, expire keys and survive crashes.
 
-**Status: working, 43 tests passing. Not production software.** Built on 6 December 2026; the planned finish date was 13 December.
+**Status: working, 43 tests passing, benchmarked against real Redis below. Not production software.** Built on 6 December 2026; the planned finish date was 13 December.
 
 ```
 python -m miniredis --port 6380 --maxmemory 100mb --policy allkeys-lru --aof data.aof --fsync always
-# any RESP client can connect (tests use a small built-in one; real redis-cli is not yet verified)
+redis-cli -p 6380 set greeting hello   # any RESP client works: redis-cli and redis-py are both tested
 ```
 
 ## What it supports
@@ -28,14 +28,23 @@ Strings (`SET` with `EX/PX/EXAT/PXAT/NX/XX/KEEPTTL`, `GET`, `MSET`, `MGET`, `APP
 - **`noeviction` default, refuse writes at the limit**: nothing is silently dropped. Opt in to eviction with `--policy`.
 - **Memory is an estimate**, not exact process memory. It is consistent and tested to never exceed the limit, but it is not what the operating system reports.
 
-## Measured (single machine, Intel i5-1235U, client and server on the same laptop, `bench.py`)
-| | one command at a time | pipelined 50 |
-|---|---|---|
-| SET | about 41,000 ops/s | about 150,000 ops/s |
-| GET | about 46,000 ops/s | about 173,000 ops/s |
-| INCR | about 52,000 ops/s | about 165,000 ops/s |
+## Measured against real Redis (same machine, same tool)
+Intel i5-1235U, 16 GB. Real **Redis 7.2.4** (built from the official source) and Mini Redis ran one after the other on the same laptop, with no persistence on either, and were driven by the same `redis-benchmark` tool: 50 clients, 200,000 requests per command. Requests per second:
 
-Per-command latency one at a time: p50 about 0.015 ms, p99 about 0.08 ms (benchmark ran without `--aof`, so no fsync cost is included). Real Redis is roughly an order of magnitude faster; this is Python on one thread. Run it yourself: `python -m miniredis --port 6391 &` then `python bench.py 6391 100000 50`.
+| | Redis 7.2.4 | Mini Redis | Mini Redis as a share of Redis |
+|---|---|---|---|
+| SET, one at a time | 227,015 | 118,343 | about 52% |
+| GET, one at a time | 235,294 | 131,752 | about 56% |
+| INCR, one at a time | 220,022 | 123,839 | about 56% |
+| SET, pipelined 50 | 2,739,726 | 248,447 | about 9% |
+| GET, pipelined 50 | 3,846,154 | 328,947 | about 9% |
+| INCR, pipelined 50 | 3,773,585 | 281,294 | about 7% |
+
+Reading it honestly: with plain request-reply Mini Redis reaches about half of Redis, because the network round trip dominates. Once requests are pipelined the interpreter is the limit and Redis is roughly 10 to 14 times faster. That gap is the cost of Python (one thread, interpreted parsing and dispatch) against optimised C.
+
+Compatibility: the real `redis-cli` and the real `redis-py` client both work (16 commands checked with each, including `MULTI/EXEC`, TTLs, `CONFIG` and `INFO`).
+
+Re-run it yourself: `./verify.sh` (it builds nothing; it needs `redis-benchmark` and `redis-server` on your PATH, for example from a Redis or Valkey package, and starts Mini Redis on a spare port).
 
 ## Tests
 `pytest tests` runs 43 tests: the parser (partial reads, limits, garbage), the store (lazy and active expiry, LRU order, every eviction policy, "memory never exceeds the limit" under random writes, refused writes change nothing), and the server over a real socket (all command families, the real `redis-py` client, pipelining, `MULTI/EXEC`, protocol errors, `-OOM`, AOF restart with TTLs and collections, torn tail, mid-file corruption, rewrite, eviction logged and replayed).
